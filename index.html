@@ -63,6 +63,9 @@ h1{margin:2px 0 0;font-size:31px;line-height:1.08;letter-spacing:-.022em;font-we
 h2{margin:4px 0 10px;font-size:27px;line-height:1.12;letter-spacing:-.016em;font-weight:800;text-wrap:balance}
 .qtext{margin:0;font-size:16px;line-height:1.62;color:var(--ink2)}
 .qtext b{color:var(--ink);font-weight:650;white-space:nowrap}
+.qtext b.vang{display:inline-block;background-image:linear-gradient(var(--hl),var(--hl));background-repeat:no-repeat;background-size:100% var(--mh);background-position:0 var(--mp);padding:0 .14em}
+@media(prefers-color-scheme:dark){.qtext b.vang{color:var(--hl)}}
+.vang.bump{animation:chipPop .5s cubic-bezier(.2,1.6,.4,1)}
 .enter .qhead>*,.enter .figcard,.enter .solve>:not(.steps),.enter .pn{animation:up .55s cubic-bezier(.2,.8,.3,1) both}
 .enter .qhead>:nth-child(2){animation-delay:.05s}.enter .qhead>:nth-child(3){animation-delay:.1s}.enter .figcard{animation-delay:.12s}.enter .solve>*{animation-delay:.2s}
 .enter .step{animation:up .5s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(.26s + var(--i)*.06s)}
@@ -510,36 +513,46 @@ const F18={vb:[360,250],CX:180,PT:34,PB:204,SC:46,PW:10,E:47e-9/8.85e-12,st:{d:2
  toggle(id,on){this.st.sep=on},
  tick(dt){const s=this.st;if(Math.abs(s.dd-s.d)>.004){s.dd+=(s.d-s.dd)*Math.min(1,dt*9);return true}if(s.dd!==s.d){s.dd=s.d;return true}return false}};
 
-/* ================= Q23 · charged pendulum between plates ================= */
-const F23={vb:[360,300],XL:40,XR:320,PX:180,PY:46,LEN:150,st:{dv:20,th:0,w:0,fbd:true,comp:false,hit:false},
- eq(dv){return Math.atan(8.9e-6*(dv/.05)/(1.5e-3*G))},
- amb:{n:24,pre:20,spawn(p){p.y=[100,150,200,250][Math.random()*4|0];p.x=F23.XL+6},vel(){return[12+80*F23.st.dv/100,0]},
-  alive(p){return p.x<F23.XR-6&&p.age<40},alpha(p){const fa=F23.st.dv/100;return fa<.01?0:clamp(Math.min(p.x-F23.XL-6,F23.XR-6-p.x)/20,0,1)*(.25+.6*fa)}},
- bgKey(){return Math.round(this.st.dv/4)},
- bg(){const{XL,XR,PX,PY}=this;let o=`<rect x="${XL-10}" y="18" width="10" height="254" rx="2.5" class="pl pos"/><rect x="${XR}" y="18" width="10" height="254" rx="2.5" class="pl neg"/>`;
+/* ================= Q23 · charged pendulum between plates (the angle is set by rotating the string) ================= */
+const fA=a=>Number.isInteger(a)?String(a):a.toFixed(1);
+const fA1=a=>a.toFixed(1);
+const sci4=x=>{let e=Math.floor(Math.log10(Math.abs(x))),m=x/Math.pow(10,e);if(Math.abs(+m.toFixed(3))>=10){m/=10;e++}return m.toFixed(3)+'×10'+String(e).split('').map(c=>SUP[c]).join('')};
+const Q23N=()=>{const a=F23.st.ang,Fe=1.5e-3*G*Math.tan(a*PI/180),E=Fe/8.9e-6;return{a,Fe,E,dV:E*.05}};   /* same method as the model solution */
+const F23={vb:[360,300],XL:40,XR:320,PX:180,PY:46,LEN:150,AMIN:5,AMAX:55,st:{ang:30,th:0,w:0,fbd:true,comp:false,touched:false},
+ amb:{n:24,pre:20,spawn(p){p.y=[100,150,200,250][Math.random()*4|0];p.x=F23.XL+6},vel(){return[12+80*Math.min(1,Q23N().dV/150),0]},
+  alive(p){return p.x<F23.XR-6&&p.age<40},alpha(p){const fa=Math.min(1,Q23N().dV/150);return clamp(Math.min(p.x-F23.XL-6,F23.XR-6-p.x)/20,0,1)*(.25+.6*fa)}},
+ bgKey(){return Math.round(Q23N().dV/6)},
+ bg(){const{XL,XR,PX,PY}=this,fa=Math.min(1,Q23N().dV/150);let o=`<rect x="${XL-10}" y="18" width="10" height="254" rx="2.5" class="pl pos"/><rect x="${XR}" y="18" width="10" height="254" rx="2.5" class="pl neg"/>`;
   for(let y=32;y<272;y+=20)o+=T(XL-5,y+4,'+','pg')+T(XR+5,y+4,'−','pg');
   o+=T(XL-5,12,'+σ','b pc')+T(XR+5,12,'−σ','b nc');
-  o+=`<g style="opacity:${(.15+.7*this.st.dv/100).toFixed(2)}">`;for(const y of[100,150,200,250])o+=FL(XL+6,XR-6,y,'',[.5]);o+='</g>';
+  o+=`<g style="opacity:${(.15+.7*fa).toFixed(2)}">`;for(const y of[100,150,200,250])o+=FL(XL+6,XR-6,y,'',[.5]);o+='</g>';
   o+=L(XL,284,XR,284,'brk')+L(XL,279,XL,289,'brk')+L(XR,279,XR,289,'brk')+T(PX,298,'5.00 cm','sm b');
   o+=`<rect x="${PX-34}" y="${PY-6}" width="68" height="6" rx="2" class="sup"/>`+L(PX,PY,PX,PY+186,'dsh');return o},
- fg(){const s=this.st,{PX,PY,LEN}=this,th=s.th,tt=this.eq(s.dv),deg=th*180/PI,on=Math.abs(deg-30)<.3&&Math.abs(s.w)<.02,t30=PI/6;
-  let o=L(PX,PY,PX+190*Math.sin(t30),PY+190*Math.cos(t30),'tgt'+(on?' on':''))+T(PX+202*Math.sin(t30),PY+202*Math.cos(t30)+4,'30°',on?'b okc':'b');
-  const sx=PX+LEN*Math.sin(th),sy=PY+LEN*Math.cos(th);o+=L(PX,PY,sx,sy,'thr');
+ fg(){const s=this.st,{PX,PY,LEN}=this,th=s.th,tt=s.ang*PI/180,deg=th*180/PI;
+  const sx=PX+LEN*Math.sin(th),sy=PY+LEN*Math.cos(th);let o=L(PX,PY,sx,sy,'thr');
   if(Math.abs(th)>.03)o+=`<path d="M${PX} ${PY+34}A34 34 0 0 0 ${r1(PX+34*Math.sin(th))} ${r1(PY+34*Math.cos(th))}" class="arc"/>`+T(PX+50*Math.sin(th/2),PY+50*Math.cos(th/2)+4,'θ','b');
+  o+=T(PX-10,PY+46,`θ = ${f(deg,1)}°`,'b','end');
   const Lm=44,tn=Math.tan(tt);
-  if(s.fbd){o+=AR(sx,sy,sx,sy+Lm,'')+T(sx-7,sy+Lm,'mg','sm b','end');if(tn*Lm>5)o+=AR(sx,sy,sx+tn*Lm,sy,'p')+T(sx+tn*Lm+5,sy-6,'Fₑ','sm b pc','start');
+  if(s.fbd){o+=AR(sx,sy,sx,sy+Lm,'')+T(sx-7,sy+Lm,'mg','sm b','end');const fl=Math.min(tn*Lm,this.XR-5-sx);if(fl>5)o+=AR(sx,sy,sx+fl,sy,'p')+T(sx+fl/2+4,sy-9,'Fₑ','sm b pc');
    const ux=(PX-sx)/LEN,uy=(PY-sy)/LEN,LT=Lm/Math.cos(tt);o+=AR(sx,sy,sx+ux*LT,sy+uy*LT,'m')+T(sx+ux*LT+(th>.05?-9:9),sy+uy*LT+4,'T','sm b',th>.05?'end':'start')}
   if(s.comp){o+=AR(sx,sy,sx,sy-Lm,'m dsh')+T(sx+6,sy-Lm+8,'T cos θ','sm mu','start');if(tn*Lm>5)o+=AR(sx,sy,sx-tn*Lm,sy,'m dsh')+T(sx-tn*Lm/2,sy+16,'T sin θ','sm mu')}
-  if(on)o+=`<circle cx="${r1(sx)}" cy="${r1(sy)}" r="19" class="ring"/>`;return o+CH(sx,sy,1,12)},
- stats(){const deg=this.st.th*180/PI,on=Math.abs(deg-30)<.35;return[{k:'Thread angle θ',v:f(deg,1)+'°',hot:on},{k:'Target',v:'30.0°'},{k:'ΔV',v:got('q23dv')?f(this.st.dv,2)+' V':null,lock:'after step 3'}]},
- out(){return got('q23dv')?f(this.st.dv,2)+' V':'hidden'},
- ctrl(){return`${slider('dv23','Potential difference ΔV',0,100,.01,this.st.dv,this.out(),lure(this).trim())}<div class="sws">${sw('fbd23','Forces',this.st.fbd)}${sw('cmp23','Components of T',this.st.comp)}</div>`},
- input(id,v){this.st.dv=v;setOut('dv23',null,this.out())},
+  if(!s.touched)o+=HALO(sx,sy)+HAND(sx,sy,r1(28*Math.cos(th)),r1(-28*Math.sin(th)));
+  return o+CH(sx,sy,1,12)+HIT(sx,sy,'ball')},
+ stats(){const n=Q23N();return[{k:'Angle θ',v:f(this.st.th*180/PI,1)+'°'},{k:'Force F<sub>e</sub>',v:got('q23f')?sci4(n.Fe)+' N':null,lock:'after step 1'},
+  {k:'Field E',v:got('q23e')?f(n.E,2)+' N/C':null,lock:'after step 2'},{k:'ΔV needed',v:got('q23dv')?f(n.dV,2)+' V':null,lock:'after step 3'}]},
+ ctrl(){const a=this.st.ang;return`<div class="ctl-t"><span>Rotate the string: drag the sphere or use the slider</span></div>${slider('ang23','Angle θ',this.AMIN,this.AMAX,.5,a,fA1(a)+'°')}<div class="seg3">${[15,30,45].map(v=>`<button data-act="a${v}"${a===v?' class="on"':''}>${v===30?'30° (tutorial)':v+'°'}</button>`).join('')}</div><div class="sws">${sw('fbd23','Forces',this.st.fbd)}${sw('cmp23','Components of T',this.st.comp)}</div>`},
+ setAng(a,fin){this.st.ang=a;document.querySelectorAll('[data-ang]').forEach(e=>e.textContent=fA1(a));setOut('ang23',a,fA1(a)+'°');
+  document.querySelectorAll('#ctl .seg3 button').forEach(b=>b.classList.toggle('on',b.dataset.act==='a'+a));
+  if(fin){document.querySelectorAll('.vang').forEach(e=>{e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')});angChanged()}},
+ act(k){this.st.touched=true;this.setAng(+k.slice(1),true)},
+ input(id,v){this.st.touched=true;this.setAng(v,false)},
+ inputEnd(){this.setAng(this.st.ang,true)},
  toggle(id,on){if(id==='fbd23')this.st.fbd=on;else this.st.comp=on},
- sync(){setOut('dv23',null,this.out())},
- tick(dt){const s=this.st,tt=this.eq(s.dv);for(let i=0;i<4;i++){const h=dt/4,a=-18*(s.th-tt)-3.4*s.w;s.w+=a*h;s.th+=s.w*h}
-  const deg=s.th*180/PI;if(Math.abs(deg-30)<.3&&Math.abs(s.w)<.02){if(!s.hit){s.hit=true;buzz([12,60,12]);svgBurst(this.PX+this.LEN*Math.sin(s.th),this.PY+this.LEN*Math.cos(s.th),22)}}else if(Math.abs(deg-30)>.8)s.hit=false;
-  return Math.abs(s.th-tt)>2e-4||Math.abs(s.w)>2e-4}};
+ mounted(){this.setAng(this.st.ang,false)},
+ tick(dt){const s=this.st,tt=s.ang*PI/180;for(let i=0;i<4;i++){const h=dt/4,a=-18*(s.th-tt)-3.4*s.w;s.w+=a*h;s.th+=s.w*h}return Math.abs(s.th-tt)>2e-4||Math.abs(s.w)>2e-4},
+ drag:{start(){F23.st.touched=true},
+  move(k,p){const s=F23.st;let a=clamp(Math.atan2(p.x-F23.PX,p.y-F23.PY)*180/PI,F23.AMIN,F23.AMAX);a=Math.abs(a-30)<.8?30:Math.round(a*2)/2;if(a===30&&s.ang!==30)buzz(8);s.th=a*PI/180;s.w=0;F23.setAng(a,false)},
+  end(){F23.setAng(F23.st.ang,true)}}};
 
 /* ================= problems (worked lines follow the model solutions) ================= */
 const PROB=[
@@ -613,16 +626,16 @@ const PROB=[
    work:'|ΔV| = E d = 5.31×10³ × 4.4×10⁻² = <mark>233.67 V</mark>'}],
  final:['(a) E = 5.31×10³ V/m','(b) ΔV = 116.84 V','(c) E stays 5.31×10³ V/m; ΔV doubles to 233.67 V']},
 {id:'q23',short:'Q23',title:'Balancing a charged pendulum',fig:F23,
- text:'A small sphere with mass <b>1.50 g</b> hangs by a thread between two very large parallel vertical plates <b>5.00 cm</b> apart. The plates are insulating and have uniform surface charge densities +σ and −σ. The charge on the sphere is <b>q = 8.90 × 10⁻⁶ C</b>. What potential difference between the plates will cause the thread to assume an angle of <b>30.0°</b> with the vertical?',
- given:'m = 1.5 g, q = 8.9×10⁻⁶ C, d = 5 cm, ΔV = ?',consts:'g = 9.81 m/s²',
- tryText:'Slide ΔV until the thread sits on the dashed 30° line; watch the field get stronger as you go. The voltage stays hidden until you work it out.',
- steps:[{id:'q23f',p:'Electric force on the sphere, F<sub>e</sub>',ans:8.496e-3,tol:.01,unit:'N',show:'8.496e-3',hint:'ΣF<sub>y</sub> = 0: T cos θ = mg. ΣF<sub>x</sub> = 0: T sin θ = F<sub>e</sub>. Divide: tan θ = F<sub>e</sub>/mg, with m = 1.5×10⁻³ kg.',
-   work:'ΣF<sub>y</sub> = 0: T cos θ = mg<br>ΣF<sub>x</sub> = 0: T sin θ = F<sub>e</sub><br>divide: tan θ = F<sub>e</sub>/mg<br>F<sub>e</sub> = mg tan θ = 1.5×10⁻³ × 9.81 × tan 30° = <mark>8.496×10⁻³ N</mark>'},
-  {id:'q23e',p:'Field between the plates, E',ans:954.57,tol:.01,unit:'N/C',hint:'F = qE → E = F/q.',
-   work:'∵ F = qE → E = F/q = 8.496×10⁻³ / 8.9×10⁻⁶ = <mark>954.57 N/C</mark>'},
-  {id:'q23dv',p:'Potential difference, ΔV',ans:47.73,tol:.01,unit:'V',hint:'ΔV = E d with d = 5×10⁻² m.',
-   work:'ΔV = E d = 954.57 × 5×10⁻² = <mark>47.73 V</mark>'}],
- final:['ΔV = 47.73 V']}];
+ text:'A small sphere with mass <b>1.50 g</b> hangs by a thread between two very large parallel vertical plates <b>5.00 cm</b> apart. The plates are insulating and have uniform surface charge densities +σ and −σ. The charge on the sphere is <b>q = 8.90 × 10⁻⁶ C</b>. What potential difference between the plates will cause the thread to assume an angle of <b class="vang"><span data-ang>30.0</span>°</b> with the vertical?',
+ given:'m = 1.5 g, q = 8.9×10⁻⁶ C, d = 5 cm, θ = <span data-ang>30.0</span>°, ΔV = ?',consts:'g = 9.81 m/s²',
+ tryText:'Drag the sphere to rotate the string, or use the slider. A bigger angle needs a stronger field, so F<sub>e</sub>, E and ΔV all change, and so do the answers below. 30.0° is the tutorial’s value.',
+ steps:[{id:'q23f',p:'Electric force on the sphere, F<sub>e</sub>',ans:()=>Q23N().Fe,tol:.01,unit:'N',hint:'ΣF<sub>y</sub> = 0: T cos θ = mg. ΣF<sub>x</sub> = 0: T sin θ = F<sub>e</sub>. Divide: tan θ = F<sub>e</sub>/mg, with m = 1.5×10⁻³ kg and the angle shown in the question.',
+   work:()=>{const n=Q23N();return`ΣF<sub>y</sub> = 0: T cos θ = mg<br>ΣF<sub>x</sub> = 0: T sin θ = F<sub>e</sub><br>divide: tan θ = F<sub>e</sub>/mg<br>F<sub>e</sub> = mg tan θ = 1.5×10⁻³ × 9.81 × tan ${fA(n.a)}° = <mark>${sci4(n.Fe)} N</mark>`}},
+  {id:'q23e',p:'Field between the plates, E',ans:()=>Q23N().E,tol:.01,unit:'N/C',hint:'F = qE → E = F/q.',
+   work:()=>{const n=Q23N();return`∵ F = qE → E = F/q = ${sci4(n.Fe)} / 8.9×10⁻⁶ = <mark>${n.E.toFixed(2)} N/C</mark>`}},
+  {id:'q23dv',p:'Potential difference, ΔV',ans:()=>Q23N().dV,tol:.01,unit:'V',hint:'ΔV = E d with d = 5×10⁻² m.',
+   work:()=>{const n=Q23N();return`ΔV = E d = ${n.E.toFixed(2)} × 5×10⁻² = <mark>${n.dV.toFixed(2)} V</mark>`}}],
+ final:()=>{const n=Q23N();return[`ΔV = ${n.dV.toFixed(2)} V`+(n.a===30?'':` at θ = ${fA(n.a)}°`)]}}];
 
 /* ================= rendering ================= */
 let cur=0,F=null,drag=null,streak=0,statSig='';const tries={},act={};
@@ -636,11 +649,11 @@ function render(){const p=PROB[cur];F=p.fig;statSig='';
 <div class="given"><span class="gk">Given</span><span class="gm">${p.given}</span>${p.consts?`<span class="gc">${p.consts}</span>`:''}</div><ol class="steps" id="steps"></ol><div id="result"></div><button class="txt reset" id="resetq">Clear my answers for this question</button></section>
 <nav class="pn" aria-label="Previous and next question">${cur>0?`<button class="cbtn" data-go="${cur-1}">← ${PROB[cur-1].short}</button>`:'<span></span>'}${cur<PROB.length-1?`<button class="cbtn" data-go="${cur+1}">${PROB[cur+1].short} →</button>`:''}</nav>`;
  v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render.t);render.t=setTimeout(()=>v.classList.remove('enter'),1500);
- bindFig();renderSteps();renderResult(false);F._intro=true;drawFig(true);ambMount();io.disconnect();io.observe($('#fig'));kick();updPicker()}
+ bindFig();renderSteps();renderResult(false);F._intro=true;drawFig(true);ambMount();io.disconnect();io.observe($('#fig'));kick();updPicker();if(F.mounted)F.mounted()}
 function activeIdx(){const p=PROB[cur],a=act[p.id];if(a!=null&&!got(p.steps[a].id))return a;return p.steps.findIndex(s=>!got(s.id))}
 function renderSteps(focusId,revId,praise){const p=PROB[cur],ai=activeIdx();
  $('#steps').innerHTML=p.steps.map((s,i)=>{const st=prog[s.id],a=!st&&i===ai,cls=st==='s'?'solved':st==='h'?'shown':a?'active':'todo',rev=s.id===revId;
-  const lines=s.work.split('<br>');
+  const lines=(typeof s.work==='function'?s.work():s.work).split('<br>');
   return`<li class="step ${cls}${a&&revId?' nw':''}" id="st-${s.id}" style="--i:${i}"><button class="sh" data-open="${i}"${st||a?' tabindex="-1"':''}><span class="num">${st==='s'?'✓':i+1}</span><span class="pr">${s.p}</span>${st?`<span class="tag${rev&&praise?' praise':''}">${rev&&praise?praise:st==='s'?'Solved':'Shown'}</span>`:''}</button>${a?body(s):''}${st?`<div class="work${rev?' rev':''}" style="--n:${lines.length}">${lines.map((l,j)=>`<span class="ln" style="--d:${j}">${l}</span>`).join('')}</div>`:''}</li>`}).join('');
  if(praise&&revId)setTimeout(()=>{const t=$('#st-'+revId+' .tag');if(t){t.textContent='Solved';t.className='tag in'}},1800);
  const k=p.steps.filter(s=>got(s.id)).length,sp=$('#spill');if(sp){sp.textContent=`${k}/${p.steps.length}`;sp.classList.toggle('full',k===p.steps.length);if(revId){sp.classList.remove('bump');void sp.offsetWidth;sp.classList.add('bump')}}
@@ -650,7 +663,7 @@ function body(s){const aux=`<div class="aux"><button class="txt" data-hint>Hint<
  return`<div class="sb"><div class="arow"><label class="field"><input id="in-${s.id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Your answer" aria-label="Answer for this step"><span class="unit">${s.unit}</span></label><button class="btn chk" data-check>Check</button></div>
 <div class="keys"><button type="button" data-k="-" aria-label="Insert minus sign">−</button><button type="button" data-k="×10^" aria-label="Insert times ten to the power">×10ⁿ</button></div><div class="fb" id="fb-${s.id}"></div>${aux}</div>`}
 function renderResult(anim){const p=PROB[cur],r=$('#result');if(!done(p)){r.innerHTML='';return}const own=p.steps.filter(s=>prog[s.id]==='s').length,n=p.steps.length;
- r.innerHTML=`<div class="result${anim?' pop':''}"><div class="rk">${own===n?'Solved':'Done'}</div><div class="ra">${p.final.map(x=>`<div>${x}</div>`).join('')}</div><p class="rn">${own===n?'Every step on your own.':`${own} of ${n} steps on your own.`}</p>${cur<PROB.length-1?`<button class="btn" data-go="${cur+1}">Next: ${PROB[cur+1].short} →</button>`:'<p class="rn" style="margin:0">That was the last question of the tutorial.</p>'}</div>`;
+ r.innerHTML=`<div class="result${anim?' pop':''}"><div class="rk">${own===n?'Solved':'Done'}</div><div class="ra">${(typeof p.final==='function'?p.final():p.final).map(x=>`<div>${x}</div>`).join('')}</div><p class="rn">${own===n?'Every step on your own.':`${own} of ${n} steps on your own.`}</p>${cur<PROB.length-1?`<button class="btn" data-go="${cur+1}">Next: ${PROB[cur+1].short} →</button>`:'<p class="rn" style="margin:0">That was the last question of the tutorial.</p>'}</div>`;
  if(anim){setTimeout(()=>r.scrollIntoView({behavior:'smooth',block:'nearest'}),150);setTimeout(()=>{const b=r.firstChild.getBoundingClientRect();burst(b.left+b.width/2,b.top+30,46,1.35)},520)}}
 function updPicker(){document.querySelectorAll('#picker .chip').forEach((b,i)=>{const p=PROB[i],n=p.steps.filter(s=>got(s.id)).length,d=n===p.steps.length;b.classList.toggle('on',i===cur);b.classList.toggle('done',d);b.setAttribute('aria-current',i===cur?'page':'false');b.querySelector('i').style.width=(n/p.steps.length*100)+'%';
   if(d&&!doneSet.has(p.id)){doneSet.add(p.id);if(updPicker.ready){b.classList.remove('just');void b.offsetWidth;b.classList.add('just')}}if(!d)doneSet.delete(p.id)});
@@ -680,6 +693,9 @@ function ambStep(dt){const c=amb.c;amb.t+=dt;amb.ps.forEach((p,i)=>{ambMove(p,dt
 const ambOn=()=>amb&&figVis&&!document.hidden;
 
 /* ================= answering ================= */
+/* Q23: when the angle changes, re-render the worked lines and the result with the new numbers (keeping anything typed) */
+function angChanged(){if(!F||F!==F23)return;const p=PROB[cur],s=p.steps[activeIdx()],inp=s&&$('#in-'+s.id),val=inp?inp.value:null,foc=!!inp&&document.activeElement===inp;
+ renderSteps();if(val){const e=$('#in-'+s.id);if(e){e.value=val;if(foc)e.focus({preventScroll:true})}}renderResult(false);redraw(true)}
 function finish(s,how,typing){const p=PROB[cur],was=done(p);prog[s.id]=how;save();delete act[p.id];
  if(how==='s'&&!tries[s.id])streak++;else streak=0;
  const nx=p.steps.find(x=>!got(x.id));renderSteps(typing&&nx&&nx.type!=='choice'?nx.id:null,s.id,how==='s'?PRAISE[Math.random()*PRAISE.length|0]:null);
@@ -690,7 +706,7 @@ function finish(s,how,typing){const p=PROB[cur],was=done(p);prog[s.id]=how;save(
  else if(how==='s'&&[3,5,8,12,16,20,25].includes(streak))toast(ICON.flame+` ${streak} in a row!`)}
 function check(){const p=PROB[cur],s=p.steps[activeIdx()];if(!s||s.type==='choice')return;const el=$('#in-'+s.id),fb=$('#fb-'+s.id);if(!el)return;
  const raw=el.value.trim();if(!raw){fb.innerHTML='<span class="mu">Type an answer first.</span>';el.focus();return}
- const v=pnum(raw),near=(x,c)=>c===0?Math.abs(x)<=(s.abs||.5):Math.abs(x-c)<=Math.abs(c)*(s.tol||.02),C=[s.ans,...(s.alt||[])];
+ const v=pnum(raw),near=(x,c)=>c===0?Math.abs(x)<=(s.abs||.5):Math.abs(x-c)<=Math.abs(c)*(s.tol||.02),C=[typeof s.ans==='function'?s.ans():s.ans,...(s.alt||[])];
  const ok=isFinite(v)&&C.some(c=>near(v,c)),flip=!ok&&isFinite(v)&&C.some(c=>c!==0&&near(-v,c)),typing=document.activeElement===el;
  if(ok)return finish(s,'s',typing);
  tries[s.id]=(tries[s.id]||0)+1;streak=0;
@@ -709,11 +725,11 @@ function bindFig(){const svg=$('#fig'),ctl=$('#ctl');
  svg.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-drag]');if(!h||!F.drag)return;e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,k:h.dataset.drag};F.drag.start(drag.k);F.drag.move(drag.k,spt(svg,e));redraw()});
  svg.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;F.drag.move(drag.k,spt(svg,e));redraw()});
- const end=e=>{if(drag&&e.pointerId===drag.id){drag=null;redraw()}};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+ const end=e=>{if(drag&&e.pointerId===drag.id){drag=null;if(F.drag&&F.drag.end)F.drag.end();redraw()}};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
  svg.addEventListener('touchstart',e=>{if(e.target.closest('[data-drag]'))e.preventDefault()},{passive:false});
  ctl.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;F.act(b.dataset.act);unlure(ctl);ctl.querySelectorAll('.seg3 button').forEach(x=>x.classList.toggle('on',x===b));redraw()});
  ctl.addEventListener('input',e=>{if(e.target.type==='range'){F.input(e.target.id,+e.target.value);unlure(ctl);redraw()}});
- ctl.addEventListener('change',e=>{if(e.target.type==='checkbox'){F.toggle(e.target.id,e.target.checked);unlure(ctl);redraw(true)}})}
+ ctl.addEventListener('change',e=>{if(e.target.type==='checkbox'){F.toggle(e.target.id,e.target.checked);unlure(ctl);redraw(true)}else if(e.target.type==='range'&&F.inputEnd){F.inputEnd(e.target.id);redraw(true)}})}
 let raf=0,lt=0,dirty=true;
 function redraw(force){if(force&&F)F._k=null;dirty=true;kick()}
 function kick(){if(!raf)raf=requestAnimationFrame(loop)}
